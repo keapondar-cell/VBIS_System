@@ -98,25 +98,11 @@ class InventoryHistoryTest extends TestCase
             $this->assertStringContainsString('MICRO-001', $documentXml);
             $this->assertStringContainsString('Science Equipment', $documentXml);
             $this->assertStringContainsString('Expected return:', $documentXml);
-            $namePosition = strpos($documentXml, 'Alex Receipt User');
-            $nameLinePosition = strpos($documentXml, '__________________________________', $namePosition);
-            $nameLabelPosition = strpos($documentXml, 'Signature over Printed Name of Accountable Officer', $nameLinePosition);
-            $positionPosition = strpos($documentXml, 'Property Custodian', $nameLabelPosition);
-            $positionLinePosition = strpos($documentXml, '__________________________________', $positionPosition);
-            $positionLabelPosition = strpos($documentXml, 'Position/Designation', $positionLinePosition);
-            $datePosition = strpos($documentXml, '11/5/2026', $positionLabelPosition);
-            $dateLinePosition = strpos($documentXml, '__________________________________', $datePosition);
-            $dateLabelPosition = strpos($documentXml, 'Date', $dateLinePosition);
-
-            $this->assertIsInt($namePosition);
-            $this->assertGreaterThan($namePosition, $nameLinePosition);
-            $this->assertGreaterThan($nameLinePosition, $nameLabelPosition);
-            $this->assertGreaterThan($nameLabelPosition, $positionPosition);
-            $this->assertGreaterThan($positionPosition, $positionLinePosition);
-            $this->assertGreaterThan($positionLinePosition, $positionLabelPosition);
-            $this->assertGreaterThan($positionLabelPosition, $datePosition);
-            $this->assertGreaterThan($datePosition, $dateLinePosition);
-            $this->assertGreaterThan($dateLinePosition, $dateLabelPosition);
+            $this->assertStringContainsString('Jennifer D. Lauraya', $documentXml);
+            $this->assertStringContainsString('Mardy R. Salazar', $documentXml);
+            $this->assertStringContainsString('Supply Officer', $documentXml);
+            $this->assertStringContainsString('School Head', $documentXml);
+            $this->assertStringContainsString('<w:u', $documentXml);
         } finally {
             Settings::setZipClass($zipClass);
             unlink($path);
@@ -272,9 +258,11 @@ class InventoryHistoryTest extends TestCase
             ->assertJsonPath('data.0.id', $transaction->id);
     }
 
-    public function test_return_transaction_links_to_open_borrow_and_closes_it(): void
+    public function test_only_property_custodian_can_mark_borrowed_item_as_returned(): void
     {
         $teacher = User::factory()->create(['role' => 'teacher']);
+        $admin = User::factory()->create(['role' => 'admin']);
+        $custodian = User::factory()->create(['role' => 'property_custodian']);
         $item = Item::factory()->create(['quantity' => 5, 'usage_type' => 'issuance_only']);
         $expectedReturn = now()->addDay()->format('Y-m-d H:i:s');
 
@@ -298,12 +286,20 @@ class InventoryHistoryTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonPath('error', 'This item is not available for borrowing.');
 
-        $return = $this->actingAs($teacher)->postJson('/inventory/transactions', [
+        $returnPayload = [
             'item_id' => $item->id,
+            'user_id' => $teacher->id,
             'transaction_type' => 'return',
             'quantity' => 2,
-        ]);
+        ];
 
+        $this->actingAs($teacher)->postJson('/inventory/transactions', $returnPayload)
+            ->assertForbidden();
+        $this->actingAs($admin)->postJson('/inventory/transactions', $returnPayload)
+            ->assertForbidden();
+        $this->assertNull($borrow->fresh()->returned_at);
+
+        $return = $this->actingAs($custodian)->postJson('/inventory/transactions', $returnPayload);
         $return->assertCreated();
         $this->assertSame($borrow->id, $return->json('related_transaction_id'));
         $this->assertNotNull($borrow->fresh()->returned_at);

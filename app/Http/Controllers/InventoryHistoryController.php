@@ -142,12 +142,16 @@ class InventoryHistoryController extends Controller
             'expected_return_at' => SchoolTime::normalizeInput($request->input('expected_return_at')),
         ]);
 
-        // Teachers and admins may request to borrow items; property custodians manage other transactions.
+        // Teachers and admins may request to borrow items.
         if ($transactionType === 'borrow' && (! $user || (! $user->isTeacher() && ! $user->isAdmin()))) {
             return response()->json(['error' => 'Only teachers and admins can borrow items.'], 403);
         }
 
-        if (! in_array($transactionType, ['borrow', 'return'], true) && (! $user || ! ($user->isAdmin() || $user->isPropertyCustodian()))) {
+        if ($transactionType === 'return' && (! $user || ! $user->isPropertyCustodian())) {
+            return response()->json(['error' => 'Only property custodians can mark items as returned.'], 403);
+        }
+
+        if ($transactionType !== 'borrow' && $transactionType !== 'return' && (! $user || ! ($user->isAdmin() || $user->isPropertyCustodian()))) {
             return response()->json(['error' => 'Forbidden'], 403);
         }
 
@@ -173,7 +177,7 @@ class InventoryHistoryController extends Controller
             'related_transaction_id' => 'nullable|integer|exists:inventory_transactions,id',
         ]);
 
-        // Default the actor before resolving return linkage so teachers can only close their own borrow.
+        // Default the borrower for custodian-initiated returns when not explicitly selected.
         if (empty($data['user_id']) && $request->user()) {
             $data['user_id'] = $request->user()->id;
         }

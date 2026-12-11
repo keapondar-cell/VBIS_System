@@ -14,7 +14,7 @@ Artisan::command('inspire', function () {
 
 Artisan::command('reports:generate', function () {
     $items = Item::orderBy('name')->get();
-    $pdf = Pdf::loadView('inventory.pdf_items', ['items' => $items]);
+    $pdf = Pdf::loadView('inventory.pdf_items', ['items' => $items, 'generatedBy' => 'System']);
     $path = 'reports/inventory-'.now()->format('Ymd_His').'.pdf';
     Storage::disk('local')->put($path, $pdf->output());
     User::where('role', 'admin')->get()->each->notify(new InventoryReportGeneratedNotification($path));

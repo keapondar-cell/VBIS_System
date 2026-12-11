@@ -406,19 +406,6 @@ class InventoryMonitoringController extends Controller
         }, 'transactions.user'])->findOrFail($id);
 
         $user = auth()->user();
-        $activeBorrows = collect();
-        if ($user && ($user->isTeacher() || $user->isAdmin() || $user->isPropertyCustodian())) {
-            $activeBorrows = InventoryTransaction::with('user')
-                ->where('item_id', $item->id)
-                ->where('transaction_type', 'borrow')
-                ->where('status', 'approved')
-                ->whereNull('returned_at')
-                ->when($user->isTeacher(), fn ($query) => $query->where('user_id', $user->id))
-                ->orderByDesc('created_at')
-                ->get()
-                ->unique('user_id')
-                ->values();
-        }
 
         if ($user && $user->isTeacher()) {
             $item->transactions = $item->transactions->filter(function ($tx) use ($user) {
@@ -427,16 +414,10 @@ class InventoryMonitoringController extends Controller
         }
 
         $requestedAction = request()->query('action');
-        $action = $user && in_array($requestedAction, ['borrow', 'return'], true)
-            ? $requestedAction
-            : null;
+        $action = $user && $requestedAction === 'borrow' ? 'borrow' : null;
         $canBorrow = $user && ($user->isTeacher() || $user->isAdmin()) && $item->allowsBorrowing();
-        $canManageReturns = $user && ($user->isAdmin() || $user->isPropertyCustodian());
-        $canReturn = $user
-            && ($user->isTeacher() || $user->isAdmin() || $user->isPropertyCustodian())
-            && ($activeBorrows->isNotEmpty() || $item->allowsBorrowing());
 
-        return view('inventory.qr-item-information', compact('item', 'activeBorrows', 'action', 'canBorrow', 'canManageReturns', 'canReturn'));
+        return view('inventory.qr-item-information', compact('item', 'action', 'canBorrow'));
     }
 
     public function borrowQrInformation($id)

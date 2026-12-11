@@ -490,7 +490,7 @@
     async function generateQR(id, itemName) {
         const qrModal = document.getElementById('qrModal');
         const options = qrModal.querySelector('.qr-options');
-        const label = 'Scan for Item Info, Borrow or Return';
+        const label = 'Scan for Item Info or Borrow';
         const imageUrl = '/inventory/items/'+id+'/qr-image';
         options.replaceChildren();
 

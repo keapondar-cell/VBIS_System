@@ -35,6 +35,8 @@ class MemorandumReceiptExport
         ];
         $center = ['alignment' => 'center'];
         $bold = ['bold' => true];
+        $compactCenter = ['alignment' => 'center', 'spaceAfter' => 0, 'lineHeight' => 1];
+        $compactName = ['bold' => true, 'size' => 9, 'underline' => 'single'];
 
         $heading = $section->addTable(['borderSize' => 0, 'cellMargin' => 0]);
         $heading->addRow(1000);
@@ -150,32 +152,35 @@ class MemorandumReceiptExport
         $section->addText('Remarks: ____________________________________________________________________________________', null, ['spaceAfter' => 300]);
 
         $signatures = $section->addTable(['borderSize' => 0, 'cellMargin' => 80]);
-        $signatures->addRow();
+        $signatures->addRow(2000);
         $nameCell = $signatures->addCell(3500);
-        $nameCell->addText($transaction->user?->name ?? '', null, $center);
-        $nameCell->addText('__________________________________', null, $center);
-        $nameCell->addText('Signature over Printed Name of Accountable Officer', null, $center);
+        $nameCell->addTextBreak(2);
+        $nameCell->addText($transaction->user?->name ?? '', $compactName, $compactCenter);
+        $nameCell->addText('Signature over Printed Name of Accountable Officer', null, $compactCenter);
 
         $positionCell = $signatures->addCell(3500);
-        $positionCell->addText($transaction->user?->role ? ucwords(str_replace('_', ' ', $transaction->user->role)) : '', null, $center);
-        $positionCell->addText('__________________________________', null, $center);
-        $positionCell->addText('Position/Designation', null, $center);
+        $positionCell->addTextBreak(2);
+        $positionCell->addText($transaction->user?->role ? ucwords(str_replace('_', ' ', $transaction->user->role)) : '', $compactName, $compactCenter);
+        $positionCell->addText('Position/Designation', null, $compactCenter);
 
         $dateCell = $signatures->addCell(3500);
-        $dateCell->addText(SchoolTime::format($transaction->requested_for_at ?? $transaction->created_at, 'n/j/Y'), null, $center);
-        $dateCell->addText('__________________________________', null, $center);
-        $dateCell->addText('Date', null, $center);
+        $dateCell->addTextBreak(2);
+        $dateCell->addText(SchoolTime::format($transaction->requested_for_at ?? $transaction->created_at, 'n/j/Y'), $compactName, $compactCenter);
+        $dateCell->addText('Date', null, $compactCenter);
 
         $approvals = $section->addTable(['borderSize' => 0, 'cellMargin' => 80]);
         $approvals->addRow();
         $approvals->addCell(5250)->addText('Recommending Approval:', $bold);
         $approvals->addCell(5250)->addText('Approved:', $bold);
-        $approvals->addRow(1200);
-        $approvals->addCell(5250)->addText('__________________________________', null, $center);
-        $approvals->addCell(5250)->addText('__________________________________', null, $center);
-        $approvals->addRow();
-        $approvals->addCell(5250)->addText('Supply Officer', null, $center);
-        $approvals->addCell(5250)->addText('School Head', null, $center);
+        $approvals->addRow(2000);
+        $supplyOfficer = $approvals->addCell(5250);
+        $supplyOfficer->addTextBreak(2);
+        $supplyOfficer->addText('Jennifer D. Lauraya', $compactName, $compactCenter);
+        $supplyOfficer->addText('Supply Officer', null, $compactCenter);
+        $schoolHead = $approvals->addCell(5250);
+        $schoolHead->addTextBreak(2);
+        $schoolHead->addText('Mardy R. Salazar', $compactName, $compactCenter);
+        $schoolHead->addText('School Head', null, $compactCenter);
 
         $filename = 'memorandum_receipt_MR-'.now()->format('Y').'-'.$transaction->id.'.docx';
         $temporaryFile = tempnam(sys_get_temp_dir(), 'vbis-receipt-');

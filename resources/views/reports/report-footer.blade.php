@@ -4,10 +4,18 @@
     <table style="width: 100%; border-collapse: collapse; margin-top: 36px;">
         <tr>
             <td style="width: 50%; text-align: left; vertical-align: top;">
-                <div style="width: 75%; border-top: 1px solid #17324d; padding-top: 5px; text-align: center;">Office In Charge</div>
+                <div style="width: 75%; text-align: center;">
+                    <div style="font-weight: bold; line-height: 14px;">{{ $generatedBy ?? (auth()->check() ? auth()->user()->name : 'System') }}</div>
+                    <div style="border-bottom: 1px solid #17324d; height: 0;"></div>
+                    <div style="padding-top: 5px; margin-top: 0;">Officer in Charge</div>
+                </div>
             </td>
             <td style="width: 50%; text-align: right; vertical-align: top;">
-                <div style="width: 75%; margin-left: auto; border-top: 1px solid #17324d; padding-top: 5px; text-align: center;">Property Custodian</div>
+                <div style="width: 75%; margin-left: auto; text-align: center;">
+                    <div style="font-weight: bold; line-height: 14px;">Jennifer D. Lauraya</div>
+                    <div style="border-bottom: 1px solid #17324d; height: 0;"></div>
+                    <div style="padding-top: 5px; margin-top: 0;">Property Custodian</div>
+                </div>
             </td>
         </tr>
     </table>

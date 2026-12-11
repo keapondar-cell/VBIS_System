@@ -48,7 +48,7 @@
                             <div class="flex justify-center text-center">
                                 <a href="{{ route('inventory.items.qr_image', $item->id) }}" target="_blank" class="qr-code-card rounded-md border p-3">
                                     <img src="{{ route('inventory.items.qr_image', $item->id) }}" alt="QR code to view {{ $item->name }} and choose an action" class="mx-auto mb-2 h-40 w-40 bg-white">
-                                    <span class="text-xs font-medium text-blue-700">Scan for Item Info, Borrow or Return</span>
+                                    <span class="text-xs font-medium text-blue-700">Scan for Item Info or Borrow</span>
                                 </a>
                             </div>
                         </div>

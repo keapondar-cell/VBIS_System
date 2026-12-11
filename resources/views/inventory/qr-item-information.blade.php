@@ -3,8 +3,6 @@
         <h2 class="font-semibold text-xl text-gray-800 leading-tight">
             @if($action === 'borrow')
                 Borrow Request
-            @elseif($action === 'return')
-                Return Item
             @else
                 Item Information
             @endif
@@ -19,8 +17,6 @@
                         <h3 class="text-lg font-bold text-gray-900">
                             @if($action === 'borrow')
                                 Borrow {{ $item->name }}
-                            @elseif($action === 'return')
-                                Return {{ $item->name }}
                             @else
                                 QR Inventory Record
                             @endif
@@ -28,8 +24,6 @@
                         <p class="text-sm text-gray-600">
                             @if($action === 'borrow')
                                 Enter the quantity and return date, then submit your request for approval.
-                            @elseif($action === 'return')
-                                Complete the return for this item.
                             @else
                                 Digital item information linked to the physical inventory.
                             @endif
@@ -76,17 +70,12 @@
                     </div>
                 </div>
 
-                @if($canBorrow || $canReturn)
+                @if($canBorrow)
                     <section class="mt-6 border border-gray-200 rounded-lg p-4">
                         <h4 class="font-semibold mb-2">What would you like to do?</h4>
                         <p class="mb-3 text-sm text-gray-600">Choose an action for this item.</p>
                         <div class="flex flex-wrap gap-3">
-                            @if($canBorrow)
-                                <a href="{{ route('inventory.qr.item', ['id' => $item->id, 'action' => 'borrow']) }}" class="inline-flex items-center rounded-md bg-blue-600 px-4 py-2 text-white hover:bg-blue-700">Borrow this item</a>
-                            @endif
-                            @if($canReturn)
-                                <a href="{{ route('inventory.qr.item', ['id' => $item->id, 'action' => 'return']) }}" class="inline-flex items-center rounded-md bg-green-700 px-4 py-2 text-white hover:bg-green-800">Return this item</a>
-                            @endif
+                            <a href="{{ route('inventory.qr.item', ['id' => $item->id, 'action' => 'borrow']) }}" class="inline-flex items-center rounded-md bg-blue-600 px-4 py-2 text-white hover:bg-blue-700">Borrow this item</a>
                             @if($action)
                                 <a href="{{ route('inventory.qr.item', $item->id) }}" class="inline-flex items-center rounded-md border border-gray-300 px-4 py-2 text-gray-700 hover:bg-gray-50">Back to item info</a>
                             @endif
@@ -115,39 +104,6 @@
                             <p class="text-sm text-red-700">This item is out of stock and cannot be borrowed.</p>
                         @endif
                     </section>
-                @elseif($action === 'return')
-                    <section class="mt-6 border border-gray-200 rounded-lg p-4">
-                        <h4 class="font-semibold mb-2">Return {{ $item->name }}</h4>
-                        @if($activeBorrows->isNotEmpty())
-                            <p class="mb-3 text-sm text-gray-600">Select the active borrow record to return. Items in good condition are restored to stock.</p>
-                            <form id="qrReturnForm" class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                @if($canManageReturns)
-                                    <label class="text-sm">Borrower
-                                        <select id="qrReturnUser" class="mt-1 w-full border rounded-md px-3 py-2">
-                                            @foreach($activeBorrows as $borrow)
-                                                <option value="{{ $borrow->user_id }}" data-quantity="{{ $borrow->quantity }}">{{ $borrow->user?->name ?? 'User '.$borrow->user_id }} — {{ $borrow->quantity }} unit(s)</option>
-                                            @endforeach
-                                        </select>
-                                    </label>
-                                @else
-                                    <input type="hidden" id="qrReturnUser" value="{{ auth()->id() }}">
-                                    <p class="text-sm">Your active borrow: {{ $activeBorrows->first()->quantity }} unit(s)</p>
-                                @endif
-                                <label class="text-sm">Condition
-                                    <select name="condition" required class="mt-1 w-full border rounded-md px-3 py-2">
-                                        <option value="Good">Good</option>
-                                        <option value="Damaged">Damaged</option>
-                                        <option value="Lost">Lost</option>
-                                        <option value="For Repair">For Repair</option>
-                                    </select>
-                                </label>
-                                <div class="md:col-span-2"><button type="submit" class="px-4 py-2 bg-green-700 text-white rounded-md">Confirm Return</button></div>
-                                <p id="qrReturnMessage" class="md:col-span-2 text-sm" role="status"></p>
-                            </form>
-                        @else
-                            <p class="text-sm text-gray-600">No approved active borrow record was found for this item.</p>
-                        @endif
-                    </section>
                 @endif
             </div>
         </div>
@@ -157,12 +113,11 @@
         const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
         const itemId = @json($item->id);
 
-        async function submitQrTransaction(form, transactionType, messageElement, extraFields) {
+        async function submitQrTransaction(form, messageElement) {
             const formData = new FormData(form);
             const payload = Object.fromEntries(formData.entries());
-            Object.assign(payload, extraFields);
             payload.item_id = itemId;
-            payload.transaction_type = transactionType;
+            payload.transaction_type = 'borrow';
 
             const response = await fetch('/inventory/transactions', {
                 method: 'POST',
@@ -181,29 +136,15 @@
                 return;
             }
 
-            messageElement.textContent = transactionType === 'borrow'
-                ? 'Borrow request submitted and awaiting approval.'
-                : 'Return recorded successfully.';
+            messageElement.textContent = 'Borrow request submitted and awaiting approval.';
             messageElement.className = 'md:col-span-2 text-sm text-green-700';
             form.querySelector('button[type="submit"]').disabled = true;
         }
 
         document.getElementById('qrBorrowForm')?.addEventListener('submit', async event => {
             event.preventDefault();
-            await submitQrTransaction(event.currentTarget, 'borrow', document.getElementById('qrBorrowMessage'), {});
+            await submitQrTransaction(event.currentTarget, document.getElementById('qrBorrowMessage'));
         });
 
-        document.getElementById('qrReturnForm')?.addEventListener('submit', async event => {
-            event.preventDefault();
-            const selectedBorrower = document.getElementById('qrReturnUser');
-            const option = selectedBorrower.selectedOptions?.[0];
-            const userId = selectedBorrower.value;
-            const quantity = option?.dataset.quantity || @json($activeBorrows->first()?->quantity);
-            await submitQrTransaction(event.currentTarget, 'return', document.getElementById('qrReturnMessage'), {
-                user_id: userId,
-                quantity: Number(quantity),
-                notes: 'Return submitted from item QR scan',
-            });
-        });
     </script>
 </x-app-layout>

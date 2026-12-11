@@ -401,6 +401,7 @@
                 : '<table><thead><tr><th>ID</th><th>Item</th><th>User</th><th>Type</th><th>Qty</th><th>Department</th><th>Issue / borrow date</th><th>Expected return</th><th>Condition</th><th>Status</th><th class="transaction-notes">Notes</th><th>Date</th>';
             const canEdit = @json(auth()->user()?->isTeacher() ?? false);
             const canManage = @json(auth()->user()?->isAdmin() || auth()->user()?->isPropertyCustodian());
+            const canMarkReturned = @json(auth()->user()?->isPropertyCustodian() ?? false);
             if(canEdit || canManage) html += '<th>Actions</th>';
             html += '</tr></thead><tbody>';
             list.forEach(t=>{
@@ -418,7 +419,7 @@
                     actions += `<button class="approve-borrow" data-id="${t.id}">Approve</button> <button class="reject-borrow" data-id="${t.id}">Reject</button>`;
                 }
                 if(canEdit){ actions += `<button class="edit-tx" data-id="${t.id}">Edit condition</button>`; }
-                if((canEdit || canManage) && type === 'borrow' && t.status === 'approved' && !t.returned_at){
+                if(canMarkReturned && type === 'borrow' && t.status === 'approved' && !t.returned_at){
                     actions += `<button class="return-borrow" data-id="${t.id}" data-item-id="${t.item_id}" data-user-id="${t.user_id}" data-quantity="${t.quantity}">Mark as returned</button>`;
                 }
                 const notes = t.status === 'rejected' && t.rejection_reason ? `${t.notes || ''} | Rejection: ${t.rejection_reason}` : (t.notes || '');

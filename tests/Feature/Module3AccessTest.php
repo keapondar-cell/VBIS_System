@@ -56,9 +56,11 @@ class Module3AccessTest extends TestCase
     public function test_sidebar_separates_borrowing_material_issuance_and_transactions(): void
     {
         $teacher = User::factory()->create(['role' => 'teacher']);
-
-        $this->actingAs($teacher)
-            ->get(route('inventory.issues.list'))
+        $this->actingAs($teacher);
+        $this->get(route('inventory.transactions.list'))
+            ->assertOk()
+            ->assertSee('const canMarkReturned = false;', false);
+        $this->get(route('inventory.issues.list'))
             ->assertOk()
             ->assertSee('Borrowing')
             ->assertSee('Material Issuance')
@@ -201,7 +203,7 @@ class Module3AccessTest extends TestCase
         ]);
     }
 
-    public function test_teacher_can_scan_an_item_qr_to_return_an_active_borrow(): void
+    public function test_teacher_cannot_return_an_item_from_qr_or_mark_it_as_returned(): void
     {
         $teacher = User::factory()->create(['role' => 'teacher']);
         $item = Item::factory()->create(['quantity' => 7, 'usage_type' => 'issuance_only']);
@@ -217,13 +219,10 @@ class Module3AccessTest extends TestCase
         $this->actingAs($teacher)
             ->get('/inventory/qr/item/'.$item->id.'?action=return')
             ->assertOk()
-            ->assertSee('Return '.$item->name)
             ->assertSee('Item Details')
             ->assertSee('Recent History')
-            ->assertSee('What would you like to do?')
-            ->assertDontSee('Borrow this item')
-            ->assertDontSee('Scan Again')
-            ->assertSee('Confirm Return');
+            ->assertDontSee('Return this item')
+            ->assertDontSee('Confirm Return');
 
         $this->postJson('/inventory/transactions', [
             'item_id' => $item->id,
@@ -231,15 +230,14 @@ class Module3AccessTest extends TestCase
             'transaction_type' => 'return',
             'quantity' => 3,
             'condition' => 'Good',
-        ])->assertCreated();
+        ])->assertForbidden()
+            ->assertJsonPath('error', 'Only property custodians can mark items as returned.');
 
-        $this->assertSame(10, $item->fresh()->quantity);
-        $this->assertDatabaseHas('inventory_transactions', [
-            'item_id' => $item->id,
-            'user_id' => $teacher->id,
-            'transaction_type' => 'return',
-            'status' => 'returned',
-        ]);
+        $this->assertSame(7, $item->fresh()->quantity);
+        $this->assertDatabaseMissing('inventory_transactions', ['transaction_type' => 'return']);
+        $this->get(route('inventory.transactions.list'))
+            ->assertOk()
+            ->assertSee('const canMarkReturned = false;', false);
     }
 
     public function test_each_item_has_one_qr_code_that_opens_item_info_and_action_choices(): void
@@ -251,20 +249,17 @@ class Module3AccessTest extends TestCase
             ->get('/inventory/qr/generate')
             ->assertOk()
             ->assertSee('one printable QR code')
-            ->assertSee('Scan for Item Info, Borrow or Return')
+            ->assertSee('Scan for Item Info or Borrow')
             ->assertDontSee('Scan to Borrow')
             ->assertDontSee('Scan to Return');
         $this->assertSame(1, substr_count($generatedQrPage->getContent(), 'alt="QR code to view '.$item->name));
 
         $itemInfoQr = $this->get('/inventory/items/'.$item->id.'/qr-image');
         $borrowQr = $this->get('/inventory/items/'.$item->id.'/qr-image?action=borrow');
-        $returnQr = $this->get('/inventory/items/'.$item->id.'/qr-image?action=return');
 
         $itemInfoQr->assertOk()->assertHeader('Content-Type', 'image/svg+xml');
         $borrowQr->assertOk()->assertHeader('Content-Type', 'image/svg+xml');
-        $returnQr->assertOk()->assertHeader('Content-Type', 'image/svg+xml');
         $this->assertSame($itemInfoQr->getContent(), $borrowQr->getContent());
-        $this->assertSame($itemInfoQr->getContent(), $returnQr->getContent());
 
         $this->actingAs(User::factory()->create(['role' => 'teacher']))
             ->get('/inventory/qr/item/'.$item->id)
@@ -272,7 +267,17 @@ class Module3AccessTest extends TestCase
             ->assertSee('Item Details')
             ->assertSee('What would you like to do?')
             ->assertSee('Borrow this item')
-            ->assertSee('Return this item');
+            ->assertDontSee('Return this item');
+    }
+
+    public function test_only_property_custodian_sees_mark_as_returned_action_permission(): void
+    {
+        $custodian = User::factory()->create(['role' => 'property_custodian']);
+
+        $this->actingAs($custodian)
+            ->get(route('inventory.transactions.list'))
+            ->assertOk()
+            ->assertSee('const canMarkReturned = true;', false);
     }
 
     public function test_teacher_has_restricted_access_to_monitoring_and_audit_views(): void
